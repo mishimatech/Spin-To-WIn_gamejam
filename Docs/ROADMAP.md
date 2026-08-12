@@ -19,7 +19,7 @@ Honest read after auditing the Unity project:
 | Card system | Functional but hardcoded in C# arrays — non-programmers cannot author content |
 | Scene structure | One scene, everything wired by Inspector UnityEvents |
 | Save system | None |
-| Version control | **None — this is not a git repo** |
+| Version control | Git + GitHub (`mishimatech/stw`), `.gitignore` and `.gitattributes` in place. **LFS is declared but not actually in use** — see §5 |
 | Settings / audio / menus | None |
 | Art | One slot machine FBX, grey-box room, no textures |
 | Audio | Zero clips. `pullSound`/`jackpotSound`/`loseSound` were declared but never played (now they are) |
@@ -231,7 +231,17 @@ feel — the compounding probability makes intuition actively wrong.
 
 ## 5. Cleanup, in the first week `[CODE]`
 
-- [ ] `git init`, LFS for `*.fbx *.wav *.png *.psd`, first commit
+- [ ] **Finish the LFS migration.** `.gitattributes` declares LFS for `*.fbx *.png
+      *.ttf *.psd` etc, but `git lfs ls-files` returns **zero** — every binary in
+      the initial commit went in as a raw git blob. Git now reports 33 files as
+      modified purely because it wants to rewrite them as LFS pointers.
+      Fix with `git lfs migrate import --include="*.fbx,*.png,*.jpg,*.psd,*.ttf,*.wav"`
+      (rewrites history — coordinate with the team before running it, everyone
+      must re-clone afterwards).
+- [ ] **Settle line endings.** `Assets/scripts/ScreenShake.cs` shows as fully
+      rewritten when the diff is pure CRLF churn. Run `git add --renormalize .`
+      once, in its own commit, so real diffs stop being buried.
+- [ ] Remove the stray extension-less `Assets/material/Slot_Machine_Model` (38 KB)
 - [ ] Delete `Assets/TextMesh Pro/Examples & Extras/` (~5 MB, ships nothing)
 - [ ] Delete `Assets/_Recovery/0.unity` and `Assets/Scenes/SampleScene.unity`
 - [ ] Delete `Assets/TutorialInfo/` and `Readme.asset` (URP template leftovers)
@@ -284,7 +294,7 @@ Closed beta, bug burn-down, localization QA, launch. `[ALL]`
 
 | Risk | Mitigation |
 |---|---|
-| **No version control with a changing team** | `git init` today. This is the highest-severity item in the document. |
+| **Binaries are not in LFS despite `.gitattributes` saying so** | Every FBX/PNG/TTF is a raw git blob, so the repo grows permanently with each art revision. Migrate before the art pass in M3, while history is still small. |
 | Card art (40–60 pieces) becomes the bottleneck | Lock a template early: layout + icon + type colour, not bespoke illustration. Prototype 5 and time them. |
 | Balance never converges | Simulator in M1, before content. Do not defer this. |
 | VO scope explodes | Write the dialogue table first, count the lines, then decide how many antagonist variants you can afford. |
@@ -296,10 +306,11 @@ Closed beta, bug burn-down, localization QA, launch. `[ALL]`
 
 ## 8. What to do this week
 
-1. `git init` + LFS + first commit. Nothing else matters until this is done.
-2. Open Unity, run **Tools ▸ Spin To Lose ▸ Repair Scene**, confirm the buttons work.
-3. Play 10 runs of the fixed build. Confirm the reels now show what you were dealt.
-4. Delete the junk in §5.
-5. Decide fixed-length vs endless runs (§1) — M1 architecture depends on it.
-6. Write the dialogue table for one antagonist and count the lines. That number
+1. Play 10 runs. Confirm the reels show what you were actually dealt, and that
+   3 organs with +12%/shackle escalation feels tense rather than unfair.
+2. Run the LFS migration in §5 before any real art lands.
+3. Delete the junk in §5.
+4. Decide fixed-length vs endless runs (§1) — M1 architecture depends on it.
+5. Write the dialogue table for one antagonist and count the lines. That number
    sets your VO budget for the whole project.
+6. Get contracts signed with incoming team members before they contribute assets.
