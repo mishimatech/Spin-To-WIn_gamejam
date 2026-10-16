@@ -3,25 +3,17 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
 
-/// <summary>
-/// Reads the player's pull intent and animates the lever arm.
-///
-/// Three problems with the previous version:
-///   1. Keyboard.current is null when no keyboard is bound (and briefly on
-///      WebGL before focus), so Update threw a NullReferenceException every
-///      frame and killed the rest of the component.
-///   2. The `pulling` flag was assigned but never actually checked, so holding
-///      Space queued a Pull every frame.
-///   3. Keyboard only. There was no way to click the lever with the mouse.
-/// </summary>
 public class LeverController : MonoBehaviour
 {
     public UnityEvent onLeverPull;
 
     [Header("Interaction")]
-    [Tooltip("The lever arm mesh. Needs a Collider to be clickable - the scene repair tool adds one.")]
     public Transform leverArm;
     public Camera interactionCamera;
+
+    [Header("Camera Spin Focus")]
+    public RestrictedCameraLook cameraLook;
+    public float spinFocusDuration = 3.5f;
 
     [Header("Animation")]
     public float pullAngle = 35f;
@@ -34,6 +26,12 @@ public class LeverController : MonoBehaviour
     void Awake()
     {
         if (interactionCamera == null) interactionCamera = Camera.main;
+
+        if (cameraLook == null && interactionCamera != null)
+            cameraLook = interactionCamera.GetComponent<RestrictedCameraLook>();
+        if (cameraLook == null)
+            cameraLook = FindFirstObjectByType<RestrictedCameraLook>();
+
         if (leverArm == null)
         {
             Transform found = transform.Find("lever");
@@ -62,16 +60,24 @@ public class LeverController : MonoBehaviour
         if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return false;
         if (interactionCamera == null || leverArm == null) return false;
 
-        Ray ray = interactionCamera.ScreenPointToRay(mouse.position.ReadValue());
+        Vector2 screenPoint = Cursor.lockState == CursorLockMode.Locked
+            ? new Vector2(Screen.width * 0.5f, Screen.height * 0.5f)
+            : mouse.position.ReadValue();
+
+        Ray ray = interactionCamera.ScreenPointToRay(screenPoint);
         if (!Physics.Raycast(ray, out RaycastHit hit, 100f)) return false;
 
-        // Accept a hit on the lever itself or any of its children.
         return hit.transform == leverArm || hit.transform.IsChildOf(leverArm);
     }
 
     IEnumerator PullLever()
     {
         _pulling = true;
+
+        if (cameraLook != null)
+        {
+            cameraLook.FocusOnSlotMachine(spinFocusDuration);
+        }
 
         yield return RotateArm(_restRotation * Quaternion.Euler(pullAngle, 0f, 0f), pullDownTime);
         onLeverPull.Invoke();
