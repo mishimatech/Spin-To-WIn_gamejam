@@ -16,12 +16,13 @@ public class LeverController : MonoBehaviour
     public float spinFocusDuration = 3.5f;
 
     [Header("Animation")]
+    [Tooltip("Positive pulls towards the camera; use negative (-35) if it pushes away.")]
     public float pullAngle = 35f;
     public float pullDownTime = 0.12f;
     public float returnTime = 0.35f;
 
     bool _pulling;
-    Quaternion _restRotation;
+    Quaternion _restWorldRotation;
 
     void Awake()
     {
@@ -37,11 +38,11 @@ public class LeverController : MonoBehaviour
             Transform found = transform.Find("lever");
             if (found != null) leverArm = found;
         }
-        if (leverArm != null) _restRotation = leverArm.localRotation;
+        if (leverArm != null) _restWorldRotation = leverArm.rotation;
     }
 
     void Update()
-    {
+    {   if (PauseMenuManager.IsPaused) return; // ADD THIS LINE
         if (_pulling || !GameState.AcceptsPull) return;
 
         if (SpacePressed() || LeverClicked())
@@ -79,14 +80,21 @@ public class LeverController : MonoBehaviour
             cameraLook.FocusOnSlotMachine(spinFocusDuration);
         }
 
-        yield return RotateArm(_restRotation * Quaternion.Euler(pullAngle, 0f, 0f), pullDownTime);
+        // Hinge around the camera's horizontal (right) axis in world space so it always pulls towards the player
+        Vector3 hingeAxis = interactionCamera != null
+            ? Vector3.ProjectOnPlane(interactionCamera.transform.right, Vector3.up).normalized
+            : transform.right;
+
+        Quaternion pulledWorldRotation = Quaternion.AngleAxis(-pullAngle, hingeAxis) * _restWorldRotation;
+
+        yield return RotateArm(pulledWorldRotation, pullDownTime);
         onLeverPull.Invoke();
-        yield return RotateArm(_restRotation, returnTime);
+        yield return RotateArm(_restWorldRotation, returnTime);
 
         _pulling = false;
     }
 
-    IEnumerator RotateArm(Quaternion target, float duration)
+    IEnumerator RotateArm(Quaternion targetWorldRotation, float duration)
     {
         if (leverArm == null)
         {
@@ -94,14 +102,14 @@ public class LeverController : MonoBehaviour
             yield break;
         }
 
-        Quaternion start = leverArm.localRotation;
+        Quaternion start = leverArm.rotation;
         float t = 0f;
         while (t < duration)
         {
             t += Time.deltaTime;
-            leverArm.localRotation = Quaternion.Slerp(start, target, Mathf.Clamp01(t / duration));
+            leverArm.rotation = Quaternion.Slerp(start, targetWorldRotation, Mathf.Clamp01(t / duration));
             yield return null;
         }
-        leverArm.localRotation = target;
+        leverArm.rotation = targetWorldRotation;
     }
 }

@@ -36,7 +36,7 @@ public class BoomboxMonologue : MonoBehaviour
     public AudioClip ambienceClip;
     [Range(0.0f, 1.0f)] public float ambienceVolume = 0.4f;
     public float ambiencePitch = 1.0f;
-    [Range(0.0f, 1.0f)] public float ambienceSpatialBlend = 0.65f; // 0 = 2D, 1 = full 3D from boombox
+    [Range(0.0f, 1.0f)] public float ambienceSpatialBlend = 0.65f;
 
     [Header("Post-Monologue Music (Starts After Speech at Pitch 0.88)")]
     [Tooltip("Starts playing right when the monologue finishes")]
@@ -76,6 +76,9 @@ public class BoomboxMonologue : MonoBehaviour
 
     void Awake()
     {
+        // Lock the lever in Intro phase until the monologue finishes
+        GameState.Set(GameState.Phase.Intro);
+
         transform.position = boomboxPosition;
         mainCam = Camera.main;
 
@@ -120,7 +123,7 @@ public class BoomboxMonologue : MonoBehaviour
         musicSource.loop = loopMusic;
         musicSource.playOnAwake = false;
         musicSource.volume = musicVolume;
-        musicSource.pitch = musicPitch; // Locked to 0.88 by default
+        musicSource.pitch = musicPitch;
         musicSource.spatialBlend = musicSpatialBlend;
         musicSource.minDistance = 2.0f;
         musicSource.maxDistance = 20.0f;
@@ -274,15 +277,17 @@ public class BoomboxMonologue : MonoBehaviour
             sfxSource.PlayOneShot(tapeClickSound, volume);
         }
 
-        // 1. Trigger the 5 room lights to slam on
+        // 1. Trigger the 5 room lights to slam on and reveal the HUD
         if (lightingDirector == null)
             lightingDirector = FindFirstObjectByType<RoomLightingDirector>();
 
         if (lightingDirector != null)
             lightingDirector.TriggerPostMonologueLights();
 
-        // 2. Start playing the boombox music at pitch 0.88!
+        // 2. Start playing the boombox music at pitch 0.88
         StartPostMonologueMusic();
+
+
     }
 
     public void StartPostMonologueMusic()
@@ -291,7 +296,7 @@ public class BoomboxMonologue : MonoBehaviour
             return;
 
         musicSource.clip = postMonologueMusic;
-        musicSource.pitch = musicPitch; // 0.88f
+        musicSource.pitch = musicPitch;
         musicSource.volume = musicVolume;
         musicSource.loop = loopMusic;
         musicSource.Play();
@@ -382,7 +387,6 @@ public class BoomboxMonologue : MonoBehaviour
         return clip;
     }
 
-    // Fallback eerie 60Hz tape-room drone if no ambienceClip is assigned yet
     private AudioClip CreateProceduralTapeHumAmbience()
     {
         int sampleRate = 44100;

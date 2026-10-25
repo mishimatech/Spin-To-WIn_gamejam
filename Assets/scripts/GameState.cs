@@ -2,20 +2,12 @@ using UnityEngine;
 
 /// <summary>
 /// Single source of truth for "what is the game allowed to do right now".
-///
-/// Before this existed, nothing gated the lever: you could hold Space during a
-/// spin, during the blackout, during card selection and after death, and every
-/// press queued another Pull(). That is how a single jackpot could eat several
-/// organs at once.
-///
-/// Static so no scene wiring is required. Reset on load because static state
-/// survives SceneManager.LoadScene and would otherwise leak a GameOver phase
-/// into the next run.
 /// </summary>
 public static class GameState
 {
     public enum Phase
     {
+        Intro,       // waking up + boombox monologue playing (lever locked)
         Idle,        // waiting for the player to pull
         Spinning,    // reels are moving, result already decided
         Resolving,   // blackout / organ loss / shackle unlock playing out
@@ -24,7 +16,7 @@ public static class GameState
         Won
     }
 
-    public static Phase Current { get; private set; } = Phase.Idle;
+    public static Phase Current { get; private set; } = Phase.Intro;
 
     /// <summary>The lever only listens in Idle.</summary>
     public static bool AcceptsPull => Current == Phase.Idle;
@@ -35,7 +27,7 @@ public static class GameState
     {
         if (Current == phase) return;
         // Death and victory are terminal - nothing may walk them back except a restart.
-        if (IsOver && phase != Phase.Idle) return;
+        if (IsOver && phase != Phase.Idle && phase != Phase.Intro) return;
         Current = phase;
     }
 
@@ -43,6 +35,6 @@ public static class GameState
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Reset()
     {
-        Current = Phase.Idle;
+        Current = Phase.Intro;
     }
 }
